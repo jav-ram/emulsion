@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/emulsion-core", "crates/emulsion-cli", "crates/emulsion-wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+repository = "https://github.com/jav-ram/emulsion"
+publish = false
+
+[workspace.dependencies]
+emulsion-core = { path = "crates/emulsion-core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

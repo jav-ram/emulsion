@@ -1,0 +1,10 @@
+[package]
+name = "emulsion-core"
+description = "Physically based film simulation: stock model, pipeline and grain models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]

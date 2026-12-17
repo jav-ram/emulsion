@@ -1,0 +1,15 @@
+[package]
+name = "emulsion-cli"
+description = "Command-line interface for Emulsion"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "emulsion"
+path = "src/main.rs"
+
+[dependencies]
+emulsion-core.workspace = true

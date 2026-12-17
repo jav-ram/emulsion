@@ -1,0 +1,14 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# WASM / web
+/web/node_modules/
+/web/dist/
+/crates/emulsion-wasm/pkg/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp

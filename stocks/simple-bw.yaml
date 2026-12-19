@@ -1,0 +1,27 @@
+# The simplest film: black and white, one light-sensitive layer.
+# The numbers are plausible, but not measured from a real film.
+name: Simple B&W 100
+iso: 100
+
+# Top to bottom, in the order light reaches them.
+layers:
+  - type: emulsion
+    name: main
+
+    # How strongly the layer reacts to each color of light:
+    # [wavelength in nanometers, sensitivity from 0 to 1]
+    sensitivity:
+      - [400, 0.8] # violet
+      - [450, 1.0] # blue
+      - [500, 0.8] # cyan
+      - [550, 0.9] # green
+      - [600, 0.8] # orange
+      - [650, 0.3] # red
+      - [700, 0.0] # deep red: this film can't see it
+
+    # One or more groups of grains.
+    grains:
+      - radiusUm: 0.4 # average radius, in micrometers (1000 um = 1 mm)
+        radiusSpread: 0.3 # how much sizes vary; 0 = all the same size
+        perUm2: 8 # grains per square micrometer of film
+        threshold: 4 # photons a grain must catch before it develops

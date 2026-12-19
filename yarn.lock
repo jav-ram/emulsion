@@ -838,6 +838,7 @@ __metadata:
     typescript: "npm:^7.1.2"
     vite: "npm:^8.4.4"
     vitest: "npm:^5.1.2"
+    yaml: "npm:^2.9.1"
   languageName: unknown
   linkType: soft
 
@@ -1754,5 +1755,14 @@ __metadata:
   bin:
     why-is-node-running: cli.js
   checksum: e3f82673aac2c0a330fdbcf4b282ecdf7e9c773fa82fb4217db5b8b3d374cbb51e708d928f5b17999bc65bc1a5a90fad0f6bd794641bd15fdd525949ccee5e39
+  languageName: node
+  linkType: hard
+
+"yaml@npm:^2.9.1":
+  version: 2.9.1
+  resolution: "yaml@npm:2.9.1"
+  bin:
+    yaml: bin.mjs
+  checksum: 9d06676ef02b89559a8b10a71882bd2cdae81e8393dc8dbc871615c3259475d9609ad973d19cb3c9e71e72d6206e3d1e7aa241c7e55f3d16fd2e77db305827d6
   languageName: node
   linkType: hard

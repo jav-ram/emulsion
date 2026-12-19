@@ -1,0 +1,28 @@
+{
+  "name": "emulsion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@4.0.2",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "cli": "tsx src/cli/main.ts",
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}

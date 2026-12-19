@@ -1,11 +1,14 @@
-# Rust
-/target/
-**/*.rs.bk
+node_modules/
+dist/
 
-# WASM / web
-/web/node_modules/
-/web/dist/
-/crates/emulsion-wasm/pkg/
+# Yarn
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+
+# Rendered test images
+/out/
+/in/
 
 # OS / editors
 .DS_Store

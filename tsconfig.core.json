@@ -1,0 +1,8 @@
+{
+  // Checks src/core without browser or Node types, so using `document` or
+  // `fs` there is a type error. The core has to run in both places.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/core"],
+  "exclude": ["src/core/**/*.test.ts"]
+}

@@ -16,7 +16,7 @@ export interface Layer {
 }
 
 // Sensitivity is the sensitivity of the emulsion to a given wavelength of light.
-type Sensitivity = [number, number];
+export type Sensitivity = [number, number];
 
 // Grain is a small particle of silver halide that can develop into a visible image.
 type Grain = {

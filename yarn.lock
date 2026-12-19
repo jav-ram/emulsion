@@ -617,6 +617,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/lodash@npm:^4":
+  version: 4.17.28
+  resolution: "@types/lodash@npm:4.17.28"
+  checksum: f1f4277e33628bb1cadb88dfff8086ce2ef89d4b8755a3f63319ccc34b8fed006c9b4aa0b9d5ebcde1eb687cc041f502dd62313512b8c5a5518a1a07a71c3d46
+  languageName: node
+  linkType: hard
+
 "@types/node@npm:22":
   version: 22.20.8
   resolution: "@types/node@npm:22.20.8"
@@ -832,7 +839,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "emulsion@workspace:."
   dependencies:
+    "@types/lodash": "npm:^4"
     "@types/node": "npm:22"
+    lodash: "npm:^4.18.1"
     sharp: "npm:^0.35.6"
     tsx: "npm:^4.23.16"
     typescript: "npm:^7.1.2"
@@ -1130,6 +1139,13 @@ __metadata:
     lightningcss-win32-x64-msvc:
       optional: true
   checksum: ce1f8279fbae636dbf37fa6e7385d5f98ed881d72af3362f24afbd4685e19c1fcdfecf17e5dd77f2ebee3d0c23ade276230d85842d07292229a2cffba8ff20a3
+  languageName: node
+  linkType: hard
+
+"lodash@npm:^4.18.1":
+  version: 4.18.1
+  resolution: "lodash@npm:4.18.1"
+  checksum: 757228fc68805c59789e82185135cf85f05d0b2d3d54631d680ca79ec21944ec8314d4533639a14b8bcfbd97a517e78960933041a5af17ecb693ec6eecb99a27
   languageName: node
   linkType: hard
 

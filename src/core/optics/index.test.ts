@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { blurPlane, gaussianKernel, umToPixels } from "./index";
+import { blurPlane, gaussianKernel, halation, umToPixels } from "./index";
 import { createPlane, getPixel, type Plane } from "../plane";
 
 // gaussianKernel(sigma) returns the weights of a 1D blur.
@@ -205,5 +205,58 @@ describe("umToPixels", () => {
 
     test("0 um is 0 px", () => {
         expect(umToPixels(0, 4000, 3000)).toBe(0);
+    });
+});
+
+// halation(plane, sigma, strength, reach = 3) returns a NEW plane:
+//   output = plane + strength * blurPlane(plane, sigma, reach)
+// Light that went through the film bounces off the back and lands again, spread wide.
+// The original light stays; the bounce is added on top.
+describe("halation", () => {
+    test("returns a new plane of the same size and leaves the input alone", () => {
+        const input = planeWith(9, 5, [[4, 2, 1]]);
+        const before = Array.from(input.data);
+        const output = halation(input, 1, 0.5);
+        expect(output.data).not.toBe(input.data);
+        expect(output.width).toBe(9);
+        expect(output.height).toBe(5);
+        expect(Array.from(input.data)).toEqual(before);
+    });
+
+    test("strength 0 changes nothing", () => {
+        const input = planeWith(6, 6, [[2, 3, 0.8], [5, 0, 0.1]]);
+        expect(Array.from(halation(input, 3, 0).data)).toEqual(Array.from(input.data));
+    });
+
+    test("a dot keeps its light and gets a faint glow around it", () => {
+        const output = halation(planeWith(21, 21, [[10, 10, 1]]), 1, 0.5);
+        expect(getPixel(output, 10, 10)).toBeCloseTo(1 + 0.5 * k0 * k0, 5);
+        expect(getPixel(output, 11, 10)).toBeCloseTo(0.5 * k1 * k0, 5);
+        expect(getPixel(output, 12, 12)).toBeCloseTo(0.5 * k2 * k2, 5);
+        expect(getPixel(output, 14, 10)).toBe(0);
+    });
+
+    test("adds strength times the light (away from the edges)", () => {
+        const output = halation(planeWith(41, 41, [[20, 20, 1], [15, 22, 0.5]]), 3, 0.2);
+        expect(total(output)).toBeCloseTo(1.5 * 1.2, 4);
+    });
+
+    test("sigma 0: the bounce lands in the same place", () => {
+        const output = halation(planeWith(3, 3, [[1, 1, 0.5]]), 0, 0.1);
+        expect(getPixel(output, 1, 1)).toBeCloseTo(0.55, 6);
+        expect(getPixel(output, 0, 0)).toBe(0);
+    });
+
+    test("a flat plane gets uniformly brighter", () => {
+        const input = createPlane(8, 6);
+        input.data.fill(0.25);
+        for (const value of halation(input, 2, 0.4).data) expect(value).toBeCloseTo(0.35, 5);
+    });
+
+    test("reach is passed on to the blur", () => {
+        // gaussianKernel(1, 1) is [0.274069, 0.451863, 0.274069]
+        const output = halation(planeWith(9, 9, [[4, 4, 1]]), 1, 1, 1);
+        expect(getPixel(output, 4, 4)).toBeCloseTo(1 + 0.451863 ** 2, 5);
+        expect(getPixel(output, 6, 4)).toBe(0);
     });
 });

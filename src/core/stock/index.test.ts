@@ -9,6 +9,10 @@ describe("parseStock reads a film", () => {
     expect(stock.iso).toBe(100);
   });
 
+  test("halation", () => {
+    expect(parseStock(simpleBw).halation).toEqual({ radiusUm: 150, strength: 0.03 });
+  });
+
   test("layers", () => {
     const { layers } = parseStock(simpleBw);
     expect(layers.length).toBe(1);
@@ -107,6 +111,18 @@ layers:
     expect(() => parseStock(good.replace("radiusUm: 0.4", "radiusUm: big"))).toThrow(/radiusUm/);
   });
 
+  test("a misspelled field is an error, not silently ignored", () => {
+    const typo = good.replace("    grains:", "    scaterUm: 4\n    grains:");
+    expectOwnError(typo, /scaterUm/);
+    expectOwnError(good.replace("iso: 100", "iso: 100\nisoo: 200"), /isoo/);
+  });
+
+  test("every problem is reported at once, with where it is", () => {
+    const broken = good.replace("iso: 100", "iso: 0").replace("radiusUm: 0.4", "radiusUm: -1");
+    expectOwnError(broken, /iso/);
+    expectOwnError(broken, /layers\[0\]\.grains\[0\]\.radiusUm/);
+  });
+
   test("scatterUm is not a number of 0 or more", () => {
     const withScatter = (value: string) => good.replace("    grains:", `    scatterUm: ${value}\n    grains:`);
     expectOwnError(withScatter("-1"), /scatterUm/);
@@ -150,5 +166,52 @@ ${scatter}
 `;
     const { layers } = parseStock(twoLayers);
     expect(layers.map((layer) => layer.scatterUm)).toEqual([1, 3]);
+  });
+});
+
+describe("halation is optional", () => {
+  const film = (halation: string) => `
+name: Test film
+iso: 100
+${halation}
+layers:
+  - type: emulsion
+    name: main
+    sensitivity: [[400, 1], [700, 0]]
+    grains:
+      - { radiusUm: 0.4, radiusSpread: 0.3, perUm2: 8, threshold: 4 }
+`;
+
+  test("left out means no halation", () => {
+    expect(parseStock(film("")).halation).toEqual({ radiusUm: 0, strength: 0 });
+  });
+
+  test("values are read", () => {
+    const stock = parseStock(film("halation: { radiusUm: 200, strength: 0.1 }"));
+    expect(stock.halation).toEqual({ radiusUm: 200, strength: 0.1 });
+  });
+
+  test("0 is allowed for both", () => {
+    const stock = parseStock(film("halation: { radiusUm: 0, strength: 0 }"));
+    expect(stock.halation).toEqual({ radiusUm: 0, strength: 0 });
+  });
+
+  test("halation must be a group of values", () => {
+    expectOwnError(film("halation: lots"), /halation/);
+    expectOwnError(film("halation: 5"), /halation/);
+    expectOwnError(film("halation: [150, 0.03]"), /halation/);
+    expectOwnError(film("halation:"), /halation/); // empty in YAML is null
+  });
+
+  test("radiusUm must be a number of 0 or more", () => {
+    expectOwnError(film("halation: { radiusUm: -1, strength: 0.1 }"), /halation\.radiusUm/);
+    expectOwnError(film("halation: { radiusUm: wide, strength: 0.1 }"), /halation\.radiusUm/);
+    expectOwnError(film("halation: { strength: 0.1 }"), /halation\.radiusUm/);
+  });
+
+  test("strength must be a number of 0 or more", () => {
+    expectOwnError(film("halation: { radiusUm: 150, strength: -0.1 }"), /halation\.strength/);
+    expectOwnError(film('halation: { radiusUm: 150, strength: "0.1" }'), /halation\.strength/);
+    expectOwnError(film("halation: { radiusUm: 150 }"), /halation\.strength/);
   });
 });

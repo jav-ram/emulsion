@@ -16,13 +16,12 @@ export interface RGBAPlanes {
     b: Plane;
 }
 
-export const createPlane = (width: number, height: number): Plane => {
-    const plane: Plane = {
+export const createPlane = (width: number, height: number, data?: Float32Array): Plane => {
+    return {
         width,
         height,
-        data: new Float32Array(width * height),
+        data: data || new Float32Array(width * height),
     };
-    return plane;
 };
 
 export const rgbaToPlanes = (

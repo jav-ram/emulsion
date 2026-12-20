@@ -76,3 +76,12 @@ export const umToPixels = (
     const umPerPixel = frameUm / longSide;
     return um / umPerPixel;
 };
+
+export const halation = (plane: Plane, sigma: number, strength: number, reach = 3): Plane => {
+    const blurred = blurPlane(plane, sigma, reach).data;
+
+    const halationData =
+        plane.data.map((pixel, index) => pixel + strength * blurred[index]);
+
+    return createPlane(plane.width, plane.height, halationData);
+}

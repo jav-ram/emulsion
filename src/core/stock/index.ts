@@ -1,97 +1,69 @@
-// Step 1. Film stock files: types, YAML parsing, `extends`, validation.
-import {parse} from "yaml";
-
-export interface Stock {
-    name: string;
-    iso: number;
-    layers: Layer[];
-}
-
-// Layer is a single layer of the stock.
-export interface Layer {
-    type: "emulsion";
-    name: string;
-    scatterUm: number;
-    sensitivity: Sensitivity[];
-    grains: Grain[];
-}
-
-// Sensitivity is the sensitivity of the emulsion to a given wavelength of light.
-export type Sensitivity = [number, number];
+// Step 1. Film stock files: types, YAML parsing, validation.
+//
+// The schemas below are the single source of truth: Zod checks a parsed YAML
+// file against them and fills in defaults, and the TypeScript types come from
+// them (z.infer), so the checks and the types can never disagree.
+// strictObject rejects fields it doesn't know, so a typo like `scaterUm` is an
+// error instead of being silently ignored.
+import { parse } from "yaml";
+import { z } from "zod";
 
 // Grain is a small particle of silver halide that can develop into a visible image.
-type Grain = {
+const GrainSchema = z.strictObject({
     // average radius, in micrometers (1000 um = 1 mm)
-    radiusUm: number;
+    radiusUm: z.number().positive(),
     // how much sizes vary; 0 = all the same size
-    radiusSpread: number;
+    radiusSpread: z.number().min(0),
     // grains per square micrometer of film
-    perUm2: number;
+    perUm2: z.number().positive(),
     // photons a grain must catch before it develops
-    threshold: number;
-};
+    threshold: z.number().positive(),
+});
+
+// Sensitivity is the sensitivity of the emulsion to a given wavelength of light:
+// [wavelength in nanometers, sensitivity from 0 to 1].
+const SensitivitySchema = z.tuple([z.number(), z.number()]);
+
+const isAscending = (points: [number, number][]) =>
+    points.every((point, i) => i === 0 || point[0] > points[i - 1][0]);
+
+// Layer is a single layer of the stock.
+const LayerSchema = z.strictObject({
+    type: z.literal("emulsion"),
+    name: z.string().min(1),
+    sensitivity: z
+        .array(SensitivitySchema)
+        .refine(isAscending, "sensitivity wavelengths must be in ascending order"),
+    // how far light spreads sideways inside this layer, in micrometers
+    scatterUm: z.number().min(0).default(0),
+    grains: z.array(GrainSchema),
+});
+
+// Light that bounces off the back of the film and lands again, spread wide.
+const HalationSchema = z.strictObject({
+    // how far the bounce spreads, in micrometers
+    radiusUm: z.number().min(0),
+    // how much light comes back; 0 = none
+    strength: z.number().min(0),
+});
+
+const StockSchema = z.strictObject({
+    name: z.string().min(1),
+    iso: z.number().positive(),
+    halation: HalationSchema.default({ radiusUm: 0, strength: 0 }),
+    layers: z.array(LayerSchema).min(1),
+});
+
+export type Grain = z.infer<typeof GrainSchema>;
+export type Sensitivity = z.infer<typeof SensitivitySchema>;
+export type Layer = z.infer<typeof LayerSchema>;
+export type Halation = z.infer<typeof HalationSchema>;
+export type Stock = z.infer<typeof StockSchema>;
 
 export const parseStock = (input: string): Stock => {
-    const stock = parse(input) as Stock;
-    validateStock(stock);
-    return stock;
-};
-
-
-const validateStock = (stock: Stock) => {
-    // validate configuration
-    if (!stock.name) {
-        throw new Error("Stock name is required");
+    const result = StockSchema.safeParse(parse(input));
+    if (!result.success) {
+        throw new Error(`Invalid film stock:\n${z.prettifyError(result.error)}`);
     }
-    if (!stock.iso) {
-        throw new Error("Stock iso is required");
-    }
-    if (!stock.layers) {
-        throw new Error("Stock layers are required");
-    }
-    // validate values
-    if (stock.iso <= 0 || typeof stock.iso !== "number") {
-        throw new Error("Stock iso must be greater than 0");
-    }
-    if (!Array.isArray(stock.layers)) {
-        throw new Error("layers is missing or not an array");
-    }
-    if (stock.layers.length === 0) {
-        throw new Error("Stock layers must be at least 1");
-    }
-
-
-    for (const layer of stock.layers) {
-        if (!Array.isArray(layer.sensitivity)) {
-            throw new Error("sensitivity is missing or not an array");
-        }
-        // validate sensitivity
-        for (let i = 1; i < layer.sensitivity.length; i++) {
-          const previous = layer.sensitivity[i - 1][0];
-          const current = layer.sensitivity[i][0];
-          // throw if current isn't bigger than previous
-          if (current <= previous) {
-            throw new Error("sensitivity wavelengths must be in ascending order");
-          }
-        }
-
-        if (!Array.isArray(layer.grains)) {
-            throw new Error("grains is missing or not an array");
-        }
-
-        if (layer.scatterUm === undefined) {
-            layer.scatterUm = 0;
-        }
-
-        if (typeof layer.scatterUm !== "number" || layer.scatterUm < 0) {
-            throw new Error("scatterUm must be a positive number");
-        }
-
-        // throw if radiusUm isn't above 0 (same trick as iso)
-        for (const grain of layer.grains) {
-            if (grain.radiusUm <= 0 || typeof grain.radiusUm !== "number") {
-                throw new Error("Grain radiusUm must be greater than 0");
-            }
-        }
-      }
+    return result.data;
 };

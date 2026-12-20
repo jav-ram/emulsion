@@ -3,6 +3,12 @@
 name: Simple B&W 100
 iso: 100
 
+# Light that passes through the film, bounces off the back of the base and
+# lands again, spread wide: the glow around bright lights. Optional.
+halation:
+  radiusUm: 150 # how far the bounce spreads, in micrometers
+  strength: 0.03 # how much light comes back; 0 = none (a good antihalation layer)
+
 # Top to bottom, in the order light reaches them.
 layers:
   - type: emulsion

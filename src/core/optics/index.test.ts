@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { gaussianKernel } from "./index";
+import { blurPlane, gaussianKernel } from "./index";
+import { createPlane, getPixel, type Plane } from "../plane";
 
 // gaussianKernel(sigma) returns the weights of a 1D blur.
 // - length is 2 * radius + 1, with radius = Math.ceil(3 * sigma)
@@ -65,5 +66,114 @@ describe("gaussianKernel", () => {
     test("sigma 0 or less means no blur", () => {
         expect(Array.from(gaussianKernel(0))).toEqual([1]);
         expect(Array.from(gaussianKernel(-2))).toEqual([1]);
+    });
+});
+
+// blurPlane(plane, sigma, reach = 3) returns a NEW blurred Plane, same size.
+// - blur rows with gaussianKernel(sigma, reach), then blur columns of that result
+// - outside the image, use the nearest edge pixel (clamp the coordinate)
+// - the input plane is never changed
+
+// A plane with every pixel 0 except the given [x, y, value] points.
+const planeWith = (width: number, height: number, points: [number, number, number][] = []): Plane => {
+    const plane = createPlane(width, height);
+    for (const [x, y, value] of points) plane.data[y * width + x] = value;
+    return plane;
+};
+
+const total = (plane: Plane) => plane.data.reduce((a, b) => a + b, 0);
+
+// gaussianKernel(1) is [k3, k2, k1, k0, k1, k2, k3]
+const k0 = 0.39905;
+const k1 = 0.242036;
+const k2 = 0.054006;
+const k3 = 0.004433;
+
+describe("blurPlane", () => {
+    test("returns a new plane of the same size and leaves the input alone", () => {
+        const input = planeWith(9, 5, [[4, 2, 1]]);
+        const before = Array.from(input.data);
+        const output = blurPlane(input, 1);
+        expect(output).not.toBe(input);
+        expect(output.data).not.toBe(input.data);
+        expect(output.width).toBe(9);
+        expect(output.height).toBe(5);
+        expect(output.data).toHaveLength(45);
+        expect(Array.from(input.data)).toEqual(before);
+    });
+
+    test("sigma 0 returns a copy with the same values", () => {
+        const input = planeWith(4, 3, [[1, 1, 0.7], [3, 2, 0.2]]);
+        const output = blurPlane(input, 0);
+        expect(output.data).not.toBe(input.data);
+        expect(Array.from(output.data)).toEqual(Array.from(input.data));
+    });
+
+    test("a flat plane stays flat, edges included", () => {
+        const input = createPlane(10, 7);
+        input.data.fill(0.5);
+        const output = blurPlane(input, 2);
+        for (const value of output.data) expect(value).toBeCloseTo(0.5, 5);
+    });
+
+    test("a dot spreads into a round blob: kernel times kernel", () => {
+        const output = blurPlane(planeWith(21, 21, [[10, 10, 1]]), 1);
+        expect(getPixel(output, 10, 10)).toBeCloseTo(k0 * k0, 5);
+        expect(getPixel(output, 11, 10)).toBeCloseTo(k1 * k0, 5);
+        expect(getPixel(output, 10, 9)).toBeCloseTo(k0 * k1, 5);
+        expect(getPixel(output, 11, 11)).toBeCloseTo(k1 * k1, 5);
+        expect(getPixel(output, 8, 13)).toBeCloseTo(k2 * k3, 5);
+        expect(getPixel(output, 6, 10)).toBe(0);
+    });
+
+    test("light is moved, not created or lost (away from the edges)", () => {
+        const output = blurPlane(planeWith(30, 30, [[10, 12, 1], [18, 15, 0.5]]), 2);
+        expect(total(output)).toBeCloseTo(1.5, 4);
+    });
+
+    test("a vertical line only spreads sideways (rows pass)", () => {
+        const input = planeWith(11, 4, [0, 1, 2, 3].map((y): [number, number, number] => [5, y, 1]));
+        const output = blurPlane(input, 1);
+        for (let y = 0; y < 4; y++) {
+            expect(getPixel(output, 5, y)).toBeCloseTo(k0, 5);
+            expect(getPixel(output, 4, y)).toBeCloseTo(k1, 5);
+            expect(getPixel(output, 7, y)).toBeCloseTo(k2, 5);
+            expect(getPixel(output, 2, y)).toBeCloseTo(k3, 5);
+        }
+    });
+
+    test("a horizontal line only spreads up and down (columns pass)", () => {
+        const input = planeWith(4, 11, [0, 1, 2, 3].map((x): [number, number, number] => [x, 5, 1]));
+        const output = blurPlane(input, 1);
+        for (let x = 0; x < 4; x++) {
+            expect(getPixel(output, x, 5)).toBeCloseTo(k0, 5);
+            expect(getPixel(output, x, 6)).toBeCloseTo(k1, 5);
+            expect(getPixel(output, x, 3)).toBeCloseTo(k2, 5);
+            expect(getPixel(output, x, 8)).toBeCloseTo(k3, 5);
+        }
+    });
+
+    test("width and height are not swapped on a non-square plane", () => {
+        const output = blurPlane(planeWith(12, 5, [[9, 1, 1]]), 1);
+        expect(getPixel(output, 9, 1)).toBeCloseTo(k0 * k0, 5);
+        expect(getPixel(output, 10, 2)).toBeCloseTo(k1 * k1, 5);
+        expect(getPixel(output, 1, 4)).toBe(0);
+    });
+
+    test("edges repeat the nearest pixel (clamp)", () => {
+        // one row: [1, 0, 0, 0, 0]. Pixel 0 sees offsets -3..0 all land on x = 0.
+        const output = blurPlane(planeWith(5, 1, [[0, 0, 1]]), 1);
+        expect(getPixel(output, 0, 0)).toBeCloseTo(k3 + k2 + k1 + k0, 5);
+        expect(getPixel(output, 1, 0)).toBeCloseTo(k3 + k2 + k1, 5);
+        expect(getPixel(output, 2, 0)).toBeCloseTo(k3 + k2, 5);
+        expect(getPixel(output, 3, 0)).toBeCloseTo(k3, 5);
+        expect(getPixel(output, 4, 0)).toBe(0);
+    });
+
+    test("reach is passed on to the kernel", () => {
+        // gaussianKernel(1, 1) is [0.274069, 0.451863, 0.274069]
+        const output = blurPlane(planeWith(9, 9, [[4, 4, 1]]), 1, 1);
+        expect(getPixel(output, 4, 4)).toBeCloseTo(0.451863 ** 2, 5);
+        expect(getPixel(output, 6, 4)).toBe(0);
     });
 });

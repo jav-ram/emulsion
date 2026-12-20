@@ -19,6 +19,10 @@ layers:
       - [650, 0.3] # red
       - [700, 0.0] # deep red: this film can't see it
 
+    # How far light spreads sideways inside this layer, in micrometers.
+    # Becomes the blur sigma. Optional: leave it out for no scattering.
+    scatterUm: 4
+
     # One or more groups of grains.
     grains:
       - radiusUm: 0.4 # average radius, in micrometers (1000 um = 1 mm)

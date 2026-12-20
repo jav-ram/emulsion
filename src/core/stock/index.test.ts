@@ -23,6 +23,10 @@ describe("parseStock reads a film", () => {
     expect(sensitivity[6]).toEqual([700, 0]);
   });
 
+  test("scatter", () => {
+    expect(parseStock(simpleBw).layers[0].scatterUm).toBe(4);
+  });
+
   test("grains", () => {
     const { grains } = parseStock(simpleBw).layers[0];
     expect(grains).toEqual([
@@ -101,5 +105,50 @@ layers:
   test("grain radius is not positive", () => {
     expect(() => parseStock(good.replace("radiusUm: 0.4", "radiusUm: 0"))).toThrow(/radiusUm/);
     expect(() => parseStock(good.replace("radiusUm: 0.4", "radiusUm: big"))).toThrow(/radiusUm/);
+  });
+
+  test("scatterUm is not a number of 0 or more", () => {
+    const withScatter = (value: string) => good.replace("    grains:", `    scatterUm: ${value}\n    grains:`);
+    expectOwnError(withScatter("-1"), /scatterUm/);
+    expectOwnError(withScatter("wide"), /scatterUm/);
+    expectOwnError(withScatter('"4"'), /scatterUm/);
+  });
+});
+
+describe("scatterUm is optional", () => {
+  const film = (scatter: string) => `
+name: Test film
+iso: 100
+layers:
+  - type: emulsion
+    name: main
+    sensitivity: [[400, 1], [700, 0]]
+${scatter}
+    grains:
+      - { radiusUm: 0.4, radiusSpread: 0.3, perUm2: 8, threshold: 4 }
+`;
+
+  test("left out means 0: no scattering", () => {
+    expect(parseStock(film("")).layers[0].scatterUm).toBe(0);
+  });
+
+  test("0 is allowed", () => {
+    expect(parseStock(film("    scatterUm: 0")).layers[0].scatterUm).toBe(0);
+  });
+
+  test("decimals are allowed", () => {
+    expect(parseStock(film("    scatterUm: 2.5")).layers[0].scatterUm).toBe(2.5);
+  });
+
+  test("each layer keeps its own value", () => {
+    const twoLayers = film("    scatterUm: 1") + `  - type: emulsion
+    name: bottom
+    sensitivity: [[400, 1], [700, 0]]
+    scatterUm: 3
+    grains:
+      - { radiusUm: 0.4, radiusSpread: 0.3, perUm2: 8, threshold: 4 }
+`;
+    const { layers } = parseStock(twoLayers);
+    expect(layers.map((layer) => layer.scatterUm)).toEqual([1, 3]);
   });
 });

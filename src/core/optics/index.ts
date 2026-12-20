@@ -63,3 +63,16 @@ export const blurPlane = (plane: Plane, sigma: number, reach: number = 3): Plane
 
     return columnBlurPlane;
 }
+
+export const umToPixels = (
+    um: number,
+    width: number,
+    height: number,
+    frameMm: number = 36, // frame size in mm
+): number => {
+    const longSide = Math.max(width, height);
+    const frameUm = frameMm * 1000;
+
+    const umPerPixel = frameUm / longSide;
+    return um / umPerPixel;
+};

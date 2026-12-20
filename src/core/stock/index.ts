@@ -11,6 +11,7 @@ export interface Stock {
 export interface Layer {
     type: "emulsion";
     name: string;
+    scatterUm: number;
     sensitivity: Sensitivity[];
     grains: Grain[];
 }
@@ -76,6 +77,14 @@ const validateStock = (stock: Stock) => {
 
         if (!Array.isArray(layer.grains)) {
             throw new Error("grains is missing or not an array");
+        }
+
+        if (layer.scatterUm === undefined) {
+            layer.scatterUm = 0;
+        }
+
+        if (typeof layer.scatterUm !== "number" || layer.scatterUm < 0) {
+            throw new Error("scatterUm must be a positive number");
         }
 
         // throw if radiusUm isn't above 0 (same trick as iso)

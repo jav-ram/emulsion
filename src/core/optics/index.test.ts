@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { blurPlane, gaussianKernel } from "./index";
+import { blurPlane, gaussianKernel, umToPixels } from "./index";
 import { createPlane, getPixel, type Plane } from "../plane";
 
 // gaussianKernel(sigma) returns the weights of a 1D blur.
@@ -175,5 +175,35 @@ describe("blurPlane", () => {
         const output = blurPlane(planeWith(9, 9, [[4, 4, 1]]), 1, 1);
         expect(getPixel(output, 4, 4)).toBeCloseTo(0.451863 ** 2, 5);
         expect(getPixel(output, 6, 4)).toBe(0);
+    });
+});
+
+// umToPixels(um, width, height, frameMm = 36) turns a size on the film into pixels.
+// - the long side of the image is the long side of the film frame (36 mm for 35 mm film)
+// - one pixel is (frameMm * 1000) / longSide micrometers
+describe("umToPixels", () => {
+    test("4000 px across 36 mm: one pixel is 9 um", () => {
+        expect(umToPixels(9, 4000, 3000)).toBeCloseTo(1, 6);
+        expect(umToPixels(18, 4000, 3000)).toBeCloseTo(2, 6);
+        expect(umToPixels(4.5, 4000, 3000)).toBeCloseTo(0.5, 6);
+    });
+
+    test("uses the long side, so portrait photos match landscape", () => {
+        expect(umToPixels(9, 3000, 4000)).toBeCloseTo(1, 6);
+        expect(umToPixels(10, 4000, 6000)).toBeCloseTo(umToPixels(10, 6000, 4000), 6);
+    });
+
+    test("more pixels means the same film size covers more pixels", () => {
+        expect(umToPixels(10, 6000, 4000)).toBeCloseTo(1.666667, 5);
+        expect(umToPixels(36, 1000, 667)).toBeCloseTo(1, 6);
+    });
+
+    test("frameMm changes the film size (medium format 56 mm)", () => {
+        expect(umToPixels(14, 4000, 4000, 56)).toBeCloseTo(1, 6);
+        expect(umToPixels(9, 4000, 3000, 36)).toBeCloseTo(1, 6);
+    });
+
+    test("0 um is 0 px", () => {
+        expect(umToPixels(0, 4000, 3000)).toBe(0);
     });
 });

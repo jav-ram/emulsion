@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { developProbability, grainArea, silverDensity } from "./index";
+import {
+    SPEED_POINT_EXPOSURE,
+    developProbability,
+    findPhotonsForDensity,
+    grainArea,
+    photonsPerExposure,
+    silverDensity,
+} from "./index";
 import type { Grain } from "../stock";
 
 // developProbability(meanPhotons, threshold): the chance that a grain catches
@@ -128,5 +135,82 @@ describe("silverDensity", () => {
 
     test("no grains: no density", () => {
         expect(silverDensity(10, [])).toBe(0);
+    });
+});
+
+// findPhotonsForDensity(targetDensity, grains): the light (photons/um^2) that
+// makes the film reach targetDensity. silverDensity only goes up with more
+// light, so search for it by halving (bisection):
+//   1. find a high value whose density is >= target (start at 1, keep doubling)
+//   2. low = 0. Repeat many times: mid = (low + high) / 2;
+//      density(mid) < target ? low = mid : high = mid
+// If the film can never get that dark, throw an error that mentions "density".
+const fastGrain: Grain = { radiusUm: 0.8, radiusSpread: 0, perUm2: 2, threshold: 4 };
+
+describe("findPhotonsForDensity", () => {
+    test("the light it finds gives the density asked for", () => {
+        for (const target of [0.1, 0.5, 1, 1.5]) {
+            const photons = findPhotonsForDensity(target, [simpleBwGrain]);
+            expect(silverDensity(photons, [simpleBwGrain])).toBeCloseTo(target, 6);
+        }
+    });
+
+    test("known values for the simple B&W grain", () => {
+        expect(findPhotonsForDensity(0.1, [simpleBwGrain])).toBeCloseTo(2.8465, 4);
+        expect(findPhotonsForDensity(1, [simpleBwGrain])).toBeCloseTo(8.019864, 4);
+    });
+
+    test("works with several groups of grains", () => {
+        expect(findPhotonsForDensity(0.1, [small, big])).toBeCloseTo(0.905458, 4);
+    });
+
+    test("bigger grains need less light", () => {
+        expect(findPhotonsForDensity(0.1, [fastGrain])).toBeCloseTo(0.711625, 4);
+        expect(findPhotonsForDensity(0.1, [fastGrain])).toBeLessThan(findPhotonsForDensity(0.1, [simpleBwGrain]));
+    });
+
+    test("a very slow film with tiny grains needs a lot of light", () => {
+        const tiny: Grain = { radiusUm: 0.05, radiusSpread: 0, perUm2: 300, threshold: 6 };
+        const photons = findPhotonsForDensity(0.1, [tiny]);
+        expect(photons).toBeGreaterThan(100);
+        expect(silverDensity(photons, [tiny])).toBeCloseTo(0.1, 6);
+    });
+
+    test("density 0 needs no light", () => {
+        expect(findPhotonsForDensity(0, [simpleBwGrain])).toBeCloseTo(0, 6);
+    });
+
+    test("a density darker than the film can get is an error", () => {
+        // the simple B&W grain tops out at 1.746
+        expect(() => findPhotonsForDensity(2, [simpleBwGrain])).toThrow(/density/);
+        expect(() => findPhotonsForDensity(0.1, [])).toThrow(/density/);
+    });
+});
+
+// ISO speed: a film's speed point is the exposure where it reaches density 0.1.
+// A light meter puts middle gray (0.18) about 10 times above that, so the
+// speed point is at exposure SPEED_POINT_EXPOSURE = 0.018.
+// photonsPerExposure(grains) is the number that turns an exposure into
+// photons/um^2 so that this film hits density 0.1 exactly at 0.018:
+//   photonsPerExposure = findPhotonsForDensity(0.1, grains) / SPEED_POINT_EXPOSURE
+describe("photonsPerExposure", () => {
+    test("the speed point is a tenth of middle gray", () => {
+        expect(SPEED_POINT_EXPOSURE).toBeCloseTo(0.018, 6);
+    });
+
+    test("known value for the simple B&W grain", () => {
+        expect(photonsPerExposure([simpleBwGrain])).toBeCloseTo(158.1389, 3);
+    });
+
+    test("at the speed point exposure the film reaches density 0.1", () => {
+        for (const grains of [[simpleBwGrain], [fastGrain], [small, big]]) {
+            const photons = SPEED_POINT_EXPOSURE * photonsPerExposure(grains);
+            expect(silverDensity(photons, grains)).toBeCloseTo(0.1, 6);
+        }
+    });
+
+    test("a faster film needs fewer photons for the same exposure", () => {
+        expect(photonsPerExposure([fastGrain])).toBeCloseTo(39.5347, 3);
+        expect(photonsPerExposure([fastGrain])).toBeLessThan(photonsPerExposure([simpleBwGrain]));
     });
 });
